@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.1.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - name: Verify npm package contents
+        run: npm pack --dry-run
+        working-directory: packages/react-theme-transitions
+      - name: Test npm package installation
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/package-check"
+          cd "$RUNNER_TEMP/package-check"
+          npm init -y >/dev/null
+          npm install react@18 react-dom@18
+          cd "$GITHUB_WORKSPACE/packages/react-theme-transitions"
+          npm pack --silent
+          TGZ=$(ls *.tgz | head -n 1)
+          cd "$RUNNER_TEMP/package-check"
+          npm install "$GITHUB_WORKSPACE/packages/react-theme-transitions/$TGZ"
